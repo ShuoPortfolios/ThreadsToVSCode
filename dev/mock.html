@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>mock</title>
+  <!--
+    Offline playground: open this file directly in a browser (no extension, no network).
+    It feeds a fixture shaped like the real GraphQL payload through the same hook.js
+    extractor and the same UI code the extension uses. Navigation is logged, not followed.
+    Try ?route=/@ada/post/CxMock0001 or ?route=/@ada to preview the other layouts.
+  -->
+  <script>
+    const route = new URLSearchParams(location.search).get('route') || '/';
+    const u = new URL(route, 'https://x.invalid');
+    window.TVSC = { mock: { pathname: u.pathname, search: u.search } };
+    const pic = (w, h, c, label) =>
+      'data:image/svg+xml,' + encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${c}"/><text x="50%" y="50%" fill="#fff" font-family="sans-serif" font-size="${Math.round(h / 8)}" text-anchor="middle" dominant-baseline="middle">${label}</text></svg>`);
+    const user = (username, full_name, is_verified) => ({ pk: username, username, full_name, is_verified: !!is_verified, profile_pic_url: '' });
+    let n = 0;
+    const post = (u, text, o = {}) => ({
+      pk: String(++n), code: o.code || 'CxMock' + String(n).padStart(4, '0'), user: u, caption: text ? { text } : null,
+      taken_at: Math.floor(Date.now() / 1000) - (o.ago || n * 2700), like_count: o.likes ?? n * 37,
+      image_versions2: { candidates: (o.images || []).slice(0, 1).map(([w, h, c]) => ({ url: pic(w, h, c, '1'), width: w, height: h })) },
+      carousel_media: (o.images || []).length > 1 ? o.images.map(([w, h, c], i) => ({ image_versions2: { candidates: [{ url: pic(w, h, c, String(i + 1)), width: w, height: h }] } })) : null,
+      video_versions: null,
+      text_post_app_info: {
+        direct_reply_count: o.replies ?? n, repost_count: n % 3, quote_count: 0, reshare_count: n * 2,
+        tag_header: o.topic ? { display_name: o.topic } : null,
+        reply_to_author: o.replyTo ? { username: o.replyTo } : null,
+        link_preview_attachment: o.link ? { url: o.link, title: o.linkTitle || '' } : null,
+        share_info: { quoted_post: o.quote || null, reposted_post: o.repost || null },
+        pinned_post_info: { is_pinned_to_profile: !!o.pinned },
+      },
+    });
+    const ada = user('ada', 'Ada L.', true), lin = user('lin.codes', '林同學'), kai = user('kai_dev', 'Kai'), mo = user('mo.reads', 'Mo');
+    const first = post(ada, '今天終於把那個 flaky test 修好了。\n原因是時區。\n\n永遠是時區。', { topic: '工程師日常', images: [[1200, 800, '#3b5b7a'], [800, 1000, '#7a4b3b'], [1000, 1000, '#4b7a55']], replies: 4, code: 'CxMock0001' });
+    const feed = [
+      first,
+      post(lin, '午餐吃什麼？求推薦 @ada 上次說的那間', { replies: 12 }),
+      post(kai, 'Wrote up how we cut cold-start time by 40%: https://example.com/blog/cold-start', { link: 'https://example.com/blog/cold-start', linkTitle: 'Cutting cold-start time by 40%' }),
+      post(mo, '這個觀點很有意思', { quote: post(ada, '好的抽象不是少寫程式，而是少想事情。') }),
+      post(lin, '', { repost: post(kai, 'Friday deploys are fine if your rollback is one click.') }),
+      post(kai, '周末爬山，天氣超好', { images: [[1600, 900, '#5a6f3a']], topic: '登山' }),
+    ];
+    const replies = [
+      [post(lin, '時區 +1，我上週也被夏令時間咬了一口', { replyTo: 'ada' }), post(ada, '夏令時間根本是 bug', { replyTo: 'lin.codes' })],
+      [post(kai, 'UTC everywhere. Always.', { replyTo: 'ada' })],
+      [post(mo, '所以是哪個函式庫？', { replyTo: 'ada', images: [[900, 600, '#6a4b7a']] })],
+    ];
+    const profile = { ...ada, biography: 'Compilers, coffee, cats.\n台北', follower_count: 12840, bio_links: [{ url: 'https://example.com/ada' }] };
+    const payload = u.pathname.includes('/post/')
+      ? { data: { media: { ...first, text_post_app_info: { ...first.text_post_app_info, direct_replies: { edges: replies.map((r) => ({ node: { posts: { edges: r.map((p) => ({ node: p })) } } })) } } }, relatedPosts: { threads: feed.slice(1, 3).map((p) => ({ thread_items: [{ post: p }] })) } } }
+      : u.pathname.startsWith('/@')
+        ? { data: { user: profile, mediaData: { edges: [first, feed[5]].map((p) => ({ node: { thread_items: [{ post: p }] } })) } } }
+        : { data: { feedData: { edges: feed.map((p) => ({ text_post_app_thread: { thread_items: [{ post: p }] } })) } } };
+    document.write('<script type="application/json" data-sjs>' + JSON.stringify(payload).replace(/</g, '\\u003c') + '<\/script>');
+  </script>
+  <script src="../src/hook.js"></script>
+  <script src="../src/util.js"></script>
+  <script src="../src/styles.js"></script>
+  <script src="../src/icons.js"></script>
+  <script src="../src/render.js"></script>
+  <script src="../src/decoy.js"></script>
+  <script src="../src/app.js"></script>
+</head>
+<body style="margin:0;background:#fff;font:16px sans-serif">
+  <p style="padding:40px">This is the "upstream page". Press Alt+Shift+T to get the editor back.</p>
+</body>
+</html>

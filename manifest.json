@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Code View for Threads",
+  "version": "0.1.0",
+  "description": "Read Threads inside an editor-style workbench: posts are rendered as source code, media stays hidden until you hover.",
+  "content_scripts": [
+    {
+      "matches": ["https://www.threads.com/*", "https://www.threads.net/*"],
+      "js": ["src/hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://www.threads.com/*", "https://www.threads.net/*"],
+      "js": [
+        "src/util.js",
+        "src/styles.js",
+        "src/icons.js",
+        "src/render.js",
+        "src/decoy.js",
+        "src/app.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

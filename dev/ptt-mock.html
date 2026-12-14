@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ptt mock</title>
+  <!--
+    Offline playground for the PTT adapter: open this file directly in a browser (no
+    extension, no network, no account). dev/ptt-sim.js plays the part of term.ptt.cc with
+    made-up boards; the same hook.js and UI code the extension uses run on top of it.
+    Press Enter in the terminal to leave the main menu and enter the "Lab" board.
+    Options: ?lag=200 (slow link)  ?split=1 (screens arrive in two pieces)  ?sep=line
+    ?quote=index or ?quote=night adds the Metrics panel fed by dev/quote-sim.js.
+  -->
+  <script src="ptt-sim.js"></script>
+  <script src="../src/ptt/hook.js"></script>
+  <script src="../src/core/util.js"></script>
+  <script src="../src/core/styles.js"></script>
+  <script src="../src/core/icons.js"></script>
+  <script src="../src/core/highlight.js"></script>
+  <script src="../src/core/decoy.js"></script>
+  <script src="../src/core/shell.js"></script>
+  <script src="quote-sim.js"></script>
+  <script src="../src/core/quote.js"></script>
+  <script src="../src/ptt/term.js"></script>
+  <script src="../src/ptt/parse.js"></script>
+  <script src="../src/ptt/render.js"></script>
+  <script src="../src/ptt/app.js"></script>
+</head>
+<body style="margin:0;background:#000;color:#ccc;font:16px monospace">
+  <input id="t" autocomplete="off" style="position:fixed;left:-999px;top:0;opacity:0">
+  <p style="padding:40px">This is the "upstream page" (the simulator has no display of its own). Press Alt+Shift+T to get the editor back.</p>
+</body>
+</html>

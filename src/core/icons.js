@@ -19,6 +19,7 @@
     gear: [['circle', { cx: 12, cy: 12, r: 3 }], ['circle', { cx: 12, cy: 12, r: 7.6, 'stroke-width': 2.6, 'stroke-dasharray': '3.4 2.57' }], ['circle', { cx: 12, cy: 12, r: 6.2 }]],
     chevR: ['M9 6l6 6l-6 6'],
     chevD: ['M6 9l6 6l6-6'],
+    chevU: ['M6 15l6-6l6 6'],
     close: ['M6.5 6.5l11 11', 'M17.5 6.5l-11 11'],
     more: [['circle', { cx: 5, cy: 12, r: 1.1, fill: 'currentColor' }], ['circle', { cx: 12, cy: 12, r: 1.1, fill: 'currentColor' }], ['circle', { cx: 19, cy: 12, r: 1.1, fill: 'currentColor' }]],
     sync: ['M19.5 9A8 8 0 0 0 5 7', 'M4.5 3.5V7.5h4', 'M4.5 15A8 8 0 0 0 19 17', 'M19.5 20.5v-4h-4'],
@@ -38,6 +39,7 @@
     arrowL: ['M19 12H5', 'M11 6l-6 6l6 6'],
     arrowR: ['M5 12h14', 'M13 6l6 6l-6 6'],
     file: ['M14 3.5H7a1 1 0 0 0-1 1v15a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-12z', 'M14 3.5v4h4'],
+    pulse: ['M3 12.5h4l2.5-6.5l4.5 12l2.5-5.5H21'],
     symbol: ['M12 4l7 4v8l-7 4l-7-4V8z', 'M5 8l7 4l7-4', 'M12 12v8'],
   };
 

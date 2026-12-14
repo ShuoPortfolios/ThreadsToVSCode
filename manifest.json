@@ -1,24 +1,62 @@
 {
   "manifest_version": 3,
-  "name": "Code View for Threads",
-  "version": "0.1.0",
-  "description": "Read Threads inside an editor-style workbench: posts are rendered as source code, media stays hidden until you hover.",
+  "name": "Code View for Threads & PTT",
+  "version": "0.3.0",
+  "description": "Read Threads and PTT inside an editor-style workbench: posts are rendered as source code, the BBS session lives in the terminal panel.",
+  "host_permissions": [
+    "https://mis.twse.com.tw/stock/*",
+    "https://mis.taifex.com.tw/futures/api/*"
+  ],
+  "background": {
+    "service_worker": "src/bg/quote.js"
+  },
   "content_scripts": [
     {
       "matches": ["https://www.threads.com/*", "https://www.threads.net/*"],
-      "js": ["src/hook.js"],
+      "js": [
+        "src/threads/hook.js"
+      ],
       "run_at": "document_start",
       "world": "MAIN"
     },
     {
       "matches": ["https://www.threads.com/*", "https://www.threads.net/*"],
       "js": [
-        "src/util.js",
-        "src/styles.js",
-        "src/icons.js",
-        "src/render.js",
-        "src/decoy.js",
-        "src/app.js"
+        "src/core/util.js",
+        "src/core/styles.js",
+        "src/core/icons.js",
+        "src/core/highlight.js",
+        "src/core/decoy.js",
+        "src/core/shell.js",
+        "src/core/quote.js",
+        "src/threads/routes.js",
+        "src/threads/render.js",
+        "src/threads/app.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://term.ptt.cc/*"],
+      "js": [
+        "src/ptt/hook.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://term.ptt.cc/*"],
+      "js": [
+        "src/core/util.js",
+        "src/core/styles.js",
+        "src/core/icons.js",
+        "src/core/highlight.js",
+        "src/core/decoy.js",
+        "src/core/shell.js",
+        "src/core/quote.js",
+        "src/ptt/term.js",
+        "src/ptt/parse.js",
+        "src/ptt/render.js",
+        "src/ptt/app.js"
       ],
       "run_at": "document_start"
     }

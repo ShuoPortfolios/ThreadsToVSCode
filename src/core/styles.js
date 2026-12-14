@@ -82,17 +82,29 @@
 .tabs-actions { display: flex; align-items: center; padding: 0 8px; gap: 4px; color: #bbb; }
 .crumbs { height: 22px; flex: none; display: flex; align-items: center; padding: 0 16px; gap: 3px; color: #a9a9a9; white-space: nowrap; overflow: hidden; }
 .crumbs .ic { opacity: .7; }
-.edwrap { flex: 1; min-height: 0; display: flex; position: relative; }
+.edwrap { flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden; }
 .editor {
   flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; outline: 0;
-  font: 14px/19px var(--mono); color: #d4d4d4; counter-reset: ln; user-select: text; padding-bottom: 45vh; cursor: text;
+  font: 14px/19px var(--mono); color: #d4d4d4; counter-reset: ln; user-select: text; cursor: text;
 }
+/* room to scroll past the end; a pseudo-element, not padding, so a short editor can still shrink */
+.editor::after { content: ''; display: block; height: min(45vh, calc(100% - 57px)); }
 .editor::-webkit-scrollbar-thumb { background: rgba(121,121,121,.3); }
 .ln { display: flex; min-height: 19px; }
 .ln::before { counter-increment: ln; content: counter(ln); flex: 0 0 46px; text-align: right; padding-right: 26px; box-sizing: content-box; color: #6e7681; user-select: none; }
 .ln.lens::before, .ln.thumbs::before { counter-increment: none; content: ''; }
 .ln.cur::before { color: #ccc; }
 .ln.cur .code { box-shadow: inset 0 1px #2a2a2a, inset 0 -1px #2a2a2a; }
+/* documents that follow a live session: the current line also carries the text cursor */
+.pttdoc .ln.cur .code { background: linear-gradient(#aeafad, #aeafad) 0 0 / 2px 19px no-repeat; }
+.ln.gap .t-cmt { color: #7d8590; font-style: italic; }
+/* uncommitted-change bars between the line numbers and the code */
+.ln.added::before { background: linear-gradient(#2ea043, #2ea043) right 14px top / 3px 100% no-repeat; }
+.ln.mod::before { background: linear-gradient(#1b81a8, #1b81a8) right 14px top / 3px 100% no-repeat; }
+.row .gstat { flex: none; font-size: 12px; }
+.row .gstat.a { color: #73c991; }
+.row .gstat.m { color: #e2c08d; }
+.row .hit { background: rgba(234, 92, 0, .33); }
 .code { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding-left: calc(var(--i, 0) * var(--iu, 2) * 1ch); padding-right: 20px; }
 .ln.lens { min-height: 17px; font: 12px/17px var(--mono); color: #8f8f8f; cursor: default; }
 .t-lens.act:hover { color: #4daafc; text-decoration: none; }
@@ -118,7 +130,7 @@
 .mv-bar .tb-btn[aria-disabled="true"] { opacity: .3; pointer-events: none; }
 
 /* ---------- panel ---------- */
-.panel { height: 230px; flex: none; border-top: 1px solid var(--border); background: var(--chrome); display: flex; flex-direction: column; }
+.panel { height: var(--ph, 230px); flex: 0 1 auto; min-height: 96px; border-top: 1px solid var(--border); background: var(--chrome); display: flex; flex-direction: column; }
 .panel-tabs { height: 35px; flex: none; display: flex; align-items: center; gap: 20px; padding: 0 12px 0 20px; font-size: 11px; text-transform: uppercase; color: #9d9d9d; }
 .pt { height: 26px; line-height: 26px; cursor: pointer; border-bottom: 1px solid transparent; }
 .pt:hover { color: #e7e7e7; }
@@ -129,6 +141,34 @@
 .pline .g { color: #23d18b; } .pline .y { color: #e5e510; } .pline .b { color: #3b8eea; } .pline .d { color: #8b8b8b; } .pline .r { color: #f14c4c; }
 .prompt { display: flex; }
 .prompt input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: inherit; font: inherit; padding: 0; margin: 0; }
+
+/* a panel tab that lays out its own content (see addPanelTab) */
+.pbody.fill { display: flex; flex-direction: column; overflow: hidden; white-space: normal; cursor: default; user-select: none; padding: 0 12px 6px 20px; }
+.qv { flex: 1; min-height: 0; display: flex; flex-direction: column; font: 12px/1.4 var(--mono); color: #ccc; }
+.qhead { flex: none; height: 26px; display: flex; align-items: baseline; gap: 14px; white-space: nowrap; overflow: hidden; }
+.qhead .qlast { font-size: 16px; color: #e7e7e7; }
+.qhead .dim { color: #8b8b8b; }
+.qhead .qstate { margin-left: auto; color: #8b8b8b; }
+.qplot { flex: 1; min-height: 0; position: relative; }
+.qplot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.qtip { position: absolute; top: 2px; pointer-events: none; background: #252526; border: 1px solid #454545; border-radius: 3px; padding: 1px 6px; white-space: nowrap; }
+.qtip .dim { color: #8b8b8b; }
+
+.main.pmax > .tabs, .main.pmax > .crumbs, .main.pmax > .edwrap { display: none; }
+.main.pmax > .panel { flex: 1 1 auto; height: auto; border-top: 0; }
+
+/* ---------- terminal mirror (live session rendered with the editor's ANSI palette) ---------- */
+.term { font: 14px/18px var(--mono); color: #cccccc; }
+.tgrid { position: relative; white-space: pre; }
+.trow { display: flex; height: 18px; overflow: hidden; }
+.trow > span { flex: none; }
+.trow .w { display: inline-block; width: 2ch; text-align: center; overflow: hidden; vertical-align: top; }
+.trow .u { text-decoration: underline; }
+.tcur { position: absolute; width: 1ch; height: 18px; box-shadow: inset 0 0 0 1px #aeafad; pointer-events: none; z-index: 1; }
+.term.focus .tcur { background: #aeafad; box-shadow: none; mix-blend-mode: difference; }
+.tnote { margin-top: 4px; color: #8b8b8b; }
+.f0 { color: #000000; } .f1 { color: #cd3131; } .f2 { color: #0dbc79; } .f3 { color: #e5e510; } .f4 { color: #2472c8; } .f5 { color: #bc3fbc; } .f6 { color: #11a8cd; } .f7 { color: #cccccc; } .f8 { color: #666666; } .f9 { color: #f14c4c; } .f10 { color: #23d18b; } .f11 { color: #f5f543; } .f12 { color: #3b8eea; } .f13 { color: #d670d6; } .f14 { color: #29b8db; } .f15 { color: #ffffff; }
+.b1 { background: #cd3131; } .b2 { background: #0dbc79; } .b3 { background: #e5e510; } .b4 { background: #2472c8; } .b5 { background: #bc3fbc; } .b6 { background: #11a8cd; } .b7 { background: #e5e5e5; }
 
 /* ---------- status bar ---------- */
 .status { display: flex; justify-content: space-between; background: var(--chrome); border-top: 1px solid var(--border); font-size: 12px; color: #ccc; white-space: nowrap; overflow: hidden; }

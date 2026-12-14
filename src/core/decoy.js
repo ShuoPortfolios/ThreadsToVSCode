@@ -1,5 +1,5 @@
 // Static, genuine-looking project files. `client.ts` is the "safe file" the panic
-// key jumps to; README.md doubles as the built-in help.
+// key jumps to; README.md doubles as the built-in help and is written by each site adapter.
 (() => {
   'use strict';
   const T = globalThis.TVSC;
@@ -88,45 +88,9 @@ export class TimelineClient extends EventEmitter {
 }
 `;
 
-  const README = (name) => `# ${name}
-
-Sync worker and read API for timeline feeds.
-
-## Layout
-
-- \`src/feeds\` - feed snapshots (\`for_you\`, \`following\`, \`liked\`, \`saved\`)
-- \`src/threads\` - a single entry with its replies
-- \`src/users\` - per-author entries
-- \`src/queries\` - saved searches
-- \`src/lib\` - HTTP client
-
-## Keybindings
-
-| Key | Action |
-| --- | --- |
-| \`Ctrl+P\` | Go to file - type \`@name\` for an author, anything else to search |
-| \`Ctrl+Shift+P\` / \`F1\` | Command palette |
-| \`Esc\` \`Esc\` | Jump to \`client.ts\` |
-| \`Alt+I\` | Media preview: hover / inline / off |
-| \`Alt+Down\` / \`Alt+Up\` | Next / previous entry |
-| \`Ctrl+B\` | Toggle side bar |
-| \`Ctrl+J\` | Toggle panel (terminal) |
-| \`Alt+Shift+T\` | Toggle the upstream page |
-
-## Editor
-
-- Click an \`author\` value to open that author, click the annotation above an entry to open its replies.
-- Hover a \`./media/...\` path to peek, click to open it in a tab.
-- Click the language mode in the status bar to switch between TypeScript and Python.
-
-## Terminal
-
-\`help\`, \`feed\`, \`following\`, \`open @name\`, \`search <text>\`, \`img hover|inline|off\`, \`lang ts|py\`, \`reload\`
-`;
-
-  T.decoys = (project) => ({
+  T.decoys = (project, readme) => ({
     'client.ts': { path: ['src', 'lib', 'client.ts'], lang: 'ts', text: CLIENT },
     'package.json': { path: ['package.json'], lang: 'json', text: PKG(project) },
-    'README.md': { path: ['README.md'], lang: 'md', text: README(project) },
+    'README.md': { path: ['README.md'], lang: 'md', text: readme },
   });
 })();

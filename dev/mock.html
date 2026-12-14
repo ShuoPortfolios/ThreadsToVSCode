@@ -8,6 +8,7 @@
     It feeds a fixture shaped like the real GraphQL payload through the same hook.js
     extractor and the same UI code the extension uses. Navigation is logged, not followed.
     Try ?route=/@ada/post/CxMock0001 or ?route=/@ada to preview the other layouts.
+    ?quote=index or ?quote=night adds the Metrics panel fed by dev/quote-sim.js.
   -->
   <script>
     const route = new URLSearchParams(location.search).get('route') || '/';
@@ -56,13 +57,18 @@
         : { data: { feedData: { edges: feed.map((p) => ({ text_post_app_thread: { thread_items: [{ post: p }] } })) } } };
     document.write('<script type="application/json" data-sjs>' + JSON.stringify(payload).replace(/</g, '\\u003c') + '<\/script>');
   </script>
-  <script src="../src/hook.js"></script>
-  <script src="../src/util.js"></script>
-  <script src="../src/styles.js"></script>
-  <script src="../src/icons.js"></script>
-  <script src="../src/render.js"></script>
-  <script src="../src/decoy.js"></script>
-  <script src="../src/app.js"></script>
+  <script src="../src/threads/hook.js"></script>
+  <script src="../src/core/util.js"></script>
+  <script src="../src/core/styles.js"></script>
+  <script src="../src/core/icons.js"></script>
+  <script src="../src/core/highlight.js"></script>
+  <script src="../src/core/decoy.js"></script>
+  <script src="../src/core/shell.js"></script>
+  <script src="quote-sim.js"></script>
+  <script src="../src/core/quote.js"></script>
+  <script src="../src/threads/routes.js"></script>
+  <script src="../src/threads/render.js"></script>
+  <script src="../src/threads/app.js"></script>
 </head>
 <body style="margin:0;background:#fff;font:16px sans-serif">
   <p style="padding:40px">This is the "upstream page". Press Alt+Shift+T to get the editor back.</p>

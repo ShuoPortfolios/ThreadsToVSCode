@@ -53,10 +53,10 @@
   const WORDS = ['今天', '設定檔', '測試', '結果', '版本', '更新', '有人', '知道', '怎麼', '處理', '感謝', '分享', '這個', '問題', '應該', '可以', '再看看', '沒錯', '原來如此', '學到了'];
   const say = (seed, n) => { let s = ''; for (let i = 0; i < n; i++) s += WORDS[(seed * 7 + i * 13 + (seed >> 2)) % WORDS.length]; return s; };
   const pad2 = (n) => String(n).padStart(2, '0');
-  const pushLine = (a, i) => {
+  const pushLine = (a, i, given) => {
     const tagc = i % 11 === 5 ? '噓' : i % 4 === 3 ? '→' : '推';
     const user = USERS[(a.seed + i * 7) % USERS.length];
-    const text = i % 17 === 9 ? `https://example.com/img/${a.seed}-${i}.jpg` : say(a.seed + i * 3, 2 + (i % 6));
+    const text = given != null ? given : i % 17 === 9 ? `https://example.com/img/${a.seed}-${i}.jpg` : say(a.seed + i * 3, 2 + (i % 6));
     const time = `12/14 ${pad2(9 + Math.floor(i / 60) % 12)}:${pad2(i % 60)}`;
     const left = `${tagc} ${user.padEnd(12)}: ${fit(text, 50)}`;
     return left + ' '.repeat(Math.max(1, 67 - width(left))) + time;
@@ -355,6 +355,8 @@
     drop() { app.connectState = 2; emit('app:term:screen-update'); },
     // test hooks: nothing is redrawn, exactly like activity by other users
     addPush(board, no, count = 1) { const a = find(board, no), f = fileOf(a); for (let i = 0; i < count; i++) f.push(pushLine(a, a.pushes++)); a.score = a.pushes > 99 ? '爆' : String(a.pushes); if (st.name === 'live' && st.art === a) { st.rows.push(...f.slice(-count)); st.count += count; draw(); } return f.length - 1; },
+    // pushes with the given texts (one push each)
+    addPushText(board, no, texts) { const a = find(board, no), f = fileOf(a); for (const t of texts) f.push(pushLine(a, a.pushes++, t)); a.score = a.pushes > 99 ? '爆' : String(a.pushes); if (st.name === 'live' && st.art === a) { st.rows.push(...f.slice(-texts.length)); st.count += texts.length; draw(); } return f.length - 1; },
     // a message from another user lands in the live stream
     message(text) { if (st.name === 'live') { st.rows.push(text); draw(); } },
     addPost(board, count = 1) { const b = BOARDS[board]; for (let i = 0; i < count; i++) b.arts.push(mkArticle(board, b.arts.length + 1, b.arts.length + 1, true)); return b.arts.length; },

@@ -13,8 +13,9 @@
   // [a, b, c] -> a, b, c
   const join = (groups, sep) => groups.flatMap((g, i) => (i ? [p(sep), ...g] : g));
 
-  // Text with clickable URLs, kept in one colour.
-  const URL_RE = /https?:\/\/[^\s"'`<>]+/g;
+  // Text with clickable URLs, kept in one colour. A URL ends at the first non-ASCII
+  // character: pushes often run straight into Chinese text or full-width punctuation.
+  const URL_RE = /https?:\/\/[^\s"'`<>\u0080-\uffff]+/g;
   const rich = (text, cls) => {
     const out = [];
     let last = 0, m;
@@ -26,6 +27,30 @@
     }
     if (last < text.length || !out.length) out.push(k(cls, text.slice(last)));
     return out;
+  };
+
+  // A link that can be previewed on hover: { type: 'image' | 'video', src } or null.
+  // Image hosts are recognised by the file name; imgur page links point at a single image
+  // whose file is on i.imgur.com. Albums, galleries and other pages are not previews.
+  const IMG_EXT = /\.(?:jpe?g|png|gif|webp|avif|bmp)$/i;
+  const VID_EXT = /\.(?:mp4|webm)$/i;
+  const media = (href) => {
+    let u;
+    try { u = new URL(String(href).replace(/[)\].,;:!?]+$/, '')); } catch (e) { return null; }
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    u.protocol = 'https:'; // the page is https: plain http media would be blocked or upgraded anyway
+    const host = u.hostname.toLowerCase().replace(/^(?:www|m)\./, '');
+    if (host === 'imgur.com' || host === 'i.imgur.com') {
+      const m = /^\/([A-Za-z0-9]{5,8})(?:\.([A-Za-z0-9]+))?$/.exec(u.pathname);
+      if (!m) return null;
+      const ext = (m[2] || '').toLowerCase();
+      if (ext === 'gifv' || VID_EXT.test('.' + ext)) return { type: 'video', src: `https://i.imgur.com/${m[1]}.mp4` };
+      if (!ext || IMG_EXT.test('.' + ext)) return { type: 'image', src: `https://i.imgur.com/${m[1]}.${ext || 'jpg'}` };
+      return null;
+    }
+    if (IMG_EXT.test(u.pathname) || /^(?:jpe?g|png|webp)$/i.test(u.searchParams.get('format') || '')) return { type: 'image', src: u.href };
+    if (VID_EXT.test(u.pathname)) return { type: 'video', src: u.href };
+    return null;
   };
 
   const PUSH_FN = { '推': 'yea', '噓': 'nay', '→': 'say' };
@@ -58,6 +83,7 @@
   };
 
   T.pttRender = {
+    media,
     dialect: (id) => DIALECTS[id] || DIALECTS.ts,
     dialects: Object.keys(DIALECTS),
 

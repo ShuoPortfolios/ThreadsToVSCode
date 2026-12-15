@@ -67,7 +67,8 @@ Session gateway: keeps long-lived upstream sessions open and maps them onto loca
     const K = { up: '\x1b[A', down: '\x1b[B', right: '\x1b[C', left: '\x1b[D', home: '\x1b[1~', end: '\x1b[4~' , pgup: '\x1b[5~', pgdn: '\x1b[6~' };
     const LH = 19;          // editor line height
     const PAGE = 22;        // article lines the session moves per page (a conservative guess)
-    const P = { lang: ls.get('lang', 'ts') };
+    const IMG_MODES = ['hover', 'off'];
+    const P = { lang: ls.get('lang', 'ts'), img: ls.get('img', 'hover') === 'off' ? 'off' : 'hover' };
     let D = R.dialect(P.lang);
     const scr = { conn: null, page: null, updates: 0, rows: [], cur: [0, 0] };
     const EMPTY = PP.row([]);
@@ -513,13 +514,14 @@ Session gateway: keeps long-lived upstream sessions open and maps them onto loca
         if (shown && !sh.ed.hidden) shown.scroll = sh.ed.scrollTop;
         if (t.kind === 'main' && !internal) { hush = false; if (!(live.kind !== 'other' && live.model === t.model)) goTo(t.model); }
       },
-      onActivate: (t) => { if (t.kind === 'main') showModel(t.model); focusPage(); },
+      onActivate: (t) => { hideHover(); if (t.kind === 'main') showModel(t.model); focusPage(); },
       commands: () => [
         ['Terminal: Focus Terminal', showTerminal, 'Ctrl+`'],
         ['Terminal: Redraw', redraw],
         ['Terminal: Reconnect', reconnect],
         ['Go to Last Line', goTail, 'End'],
         ['Change Language Mode', cycleLang],
+        [`View: ${P.img === 'off' ? 'Enable' : 'Disable'} Media Preview`, cycleImg, 'Alt+I'],
         ['Explorer: Refresh Boards', () => fetchFavs([])],
         ['Search: Find in Files', openSearch],
         ['Git: Fetch', () => fetchNow(true)],
@@ -531,12 +533,15 @@ Session gateway: keeps long-lived upstream sessions open and maps them onto loca
         sync: { text: `${incoming}↓ 0↑`, onclick: () => fetchNow(true), title: 'Synchronize Changes' },
         lang: { label: D.name, onclick: cycleLang },
         spaces: D.unit,
-        extra: [{ kids: [icon('terminal', 14), CONN[scr.conn] || 'starting'], onclick: showTerminal, title: 'Terminal session' }],
+        extra: [
+          { kids: [`media: ${P.img}`], onclick: cycleImg, title: 'Media preview (Alt+I)' },
+          { kids: [icon('terminal', 14), CONN[scr.conn] || 'starting'], onclick: showTerminal, title: 'Terminal session' },
+        ],
         bell: () => sh.showPanelTab('output'),
       }),
       guard: dismissDialogs,
-      onPanic: () => { hush = true; cancelNav(); autoTerm = false; sh.S.lent = null; if (sh.S.panel) sh.togglePanel(false); },
-      onPeek: (on) => { const t = pageInput(); if (on && t) t.focus({ preventScroll: true }); else focusPage(); },
+      onPanic: () => { hideHover(); hush = true; cancelNav(); autoTerm = false; sh.S.lent = null; if (sh.S.panel) sh.togglePanel(false); },
+      onPeek: (on) => { hideHover(); const t = pageInput(); if (on && t) t.focus({ preventScroll: true }); else focusPage(); },
     });
     const { ed } = sh;
     sh.S.panel = false; // the terminal opens by itself when a screen needs it
@@ -1004,7 +1009,7 @@ if (li) live = { kind: 'list', model: ingestList(li), list: li };
     // ---------- things that start a navigation ----------
     function runAct(a) {
       const m = shown;
-      if (a.act === 'href') { window.open(a.href, '_blank', 'noopener'); return; }
+      if (a.act === 'href') { hideHover(); window.open(a.href, '_blank', 'noopener'); return; }
       if (!m) return;
       if (a.act === 'open' && m.kind === 'board') requestNav({ kind: 'entry', board: m.name, key: a.key, id: `t:${m.name}/${a.key}`, open: true });
       else if (a.act === 'jump' && m.kind === 'board') loadGap(m, `g${gapFrom(m, a.no)}-${a.no}`, a);
@@ -1388,6 +1393,103 @@ if (li) live = { kind: 'list', model: ingestList(li), list: li };
       }
       return items;
     }
+    // =====================================================================
+    // hover preview for image links (pushes and body text)
+    // =====================================================================
+    // Image hosts refuse requests that come from term.ptt.cc (imgur answers 403), so nothing
+    // here sends a referrer: images ask for none, videos are fetched without one and played
+    // from memory (a <video> cannot be told to leave it out).
+    const VIDEO_MAX = 25 * 1024 * 1024;
+    const hoverw = h('div', { class: 'hoverw', hidden: true });
+    sh.wb.append(hoverw);
+    let hoverEl = null, hoverAbort = null;
+    function hideHover() {
+      if (hoverAbort) { hoverAbort.abort(); hoverAbort = null; }
+      for (const v of hoverw.querySelectorAll('video')) {
+        const src = v.src;
+        v.pause(); v.removeAttribute('src'); v.load();
+        if (src.startsWith('blob:')) URL.revokeObjectURL(src);
+      }
+      hoverw.hidden = true;
+      hoverw.replaceChildren();
+      hoverEl = null;
+    }
+    let mouse = { x: 0, y: 0 };
+    const placeHover = () => {
+      const w = hoverw.offsetWidth || 320, hh = hoverw.offsetHeight || 200;
+      let x = mouse.x + 14, y = mouse.y + 18;
+      if (x + w > window.innerWidth - 8) x = Math.max(8, mouse.x - w - 14);
+      if (y + hh > window.innerHeight - 8) y = Math.max(8, mouse.y - hh - 14);
+      hoverw.style.left = x + 'px';
+      hoverw.style.top = y + 'px';
+    };
+    function showHover(el, href) {
+      const m = P.img === 'off' ? null : R.media(href);
+      if (!m) return;
+      hideHover();
+      hoverEl = el;
+      const host = new URL(m.src).hostname;
+      const cap = h('div', { class: 'cap', text: `${m.type} · ${host}` });
+      const ready = () => { if (hoverEl === el) placeHover(); };
+      let shown;
+      if (m.type === 'image') {
+        shown = h('img', { alt: '', referrerpolicy: 'no-referrer' });
+        shown.addEventListener('load', () => { cap.textContent = `${shown.naturalWidth}×${shown.naturalHeight} · ${host}`; ready(); });
+        shown.addEventListener('error', () => { cap.textContent = `could not load · ${host}`; ready(); });
+        shown.src = m.src;
+      } else {
+        shown = h('video', { muted: true, loop: true, playsinline: true });
+        shown.muted = true;
+        cap.textContent = `loading video · ${host}`;
+        const ctl = (hoverAbort = new AbortController());
+        fetch(m.src, { referrerPolicy: 'no-referrer', credentials: 'omit', signal: ctl.signal })
+          .then((r) => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            if (Number(r.headers.get('content-length')) > VIDEO_MAX) throw new Error('too large to preview');
+            return r.blob();
+          })
+          .then((b) => {
+            if (ctl.signal.aborted || hoverEl !== el) return;
+            hoverAbort = null;
+            shown.src = URL.createObjectURL(b);
+            shown.addEventListener('loadedmetadata', ready, { once: true });
+            shown.play().catch(() => {});
+            cap.textContent = `video · muted · click to open · ${host}`;
+          })
+          .catch((e) => { if (!ctl.signal.aborted && hoverEl === el) { cap.textContent = `could not load (${e.message}) · ${host}`; ready(); } });
+      }
+      hoverw.replaceChildren(shown, cap);
+      hoverw.hidden = false;
+      placeHover();
+    }
+    const linkAt = (t) => { const a = t && t.closest && t.closest('.act'); return a && a._a && a._a.act === 'href' ? a : null; };
+    ed.addEventListener('mouseover', (e) => {
+      mouse = { x: e.clientX, y: e.clientY };
+      const a = linkAt(e.target);
+      if (a && a !== hoverEl) showHover(a, a._a.href);
+    });
+    ed.addEventListener('mousemove', (e) => {
+      mouse = { x: e.clientX, y: e.clientY };
+      if (hoverEl) { if (hoverEl.isConnected) placeHover(); else hideHover(); }
+    });
+    ed.addEventListener('mouseout', (e) => { if (hoverEl && linkAt(e.target) === hoverEl && !hoverEl.contains(e.relatedTarget)) hideHover(); });
+    ed.addEventListener('scroll', () => { if (hoverEl) hideHover(); }, { passive: true });
+    // the line under the pointer can be redrawn by a live update without the pointer moving
+    setInterval(() => { if (hoverEl && !hoverEl.isConnected) hideHover(); }, 500);
+    sh.addShortcut((e, k) => {
+      if (hoverEl && !isModifier(k)) hideHover();
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || k !== 'i') return false;
+      cycleImg();
+      return true;
+    });
+    function cycleImg() {
+      P.img = IMG_MODES[(IMG_MODES.indexOf(P.img) + 1) % IMG_MODES.length];
+      ls.set('img', P.img);
+      hideHover();
+      sh.log(`media preview: ${P.img}`);
+      sh.renderStatus();
+    }
+
     function cycleLang() {
       P.lang = P.lang === 'ts' ? 'py' : 'ts';
       ls.set('lang', P.lang);
@@ -1449,7 +1551,7 @@ if (li) live = { kind: 'list', model: ingestList(li), list: li };
     sh.start();
     sh.log('opened src/lib/client.ts');
     post({ type: 'ready' });
-    T.debug = { scr, sh, boards, threads, get live() { return live; }, get nav() { return nav; }, get shown() { return shown; }, live_: LIVE, fetchNow, commit, fetchFavs, get favs() { return favs; } };
+    T.debug = { scr, sh, boards, threads, get live() { return live; }, get nav() { return nav; }, get shown() { return shown; }, live_: LIVE, fetchNow, commit, fetchFavs, get favs() { return favs; }, get hoverEl() { return hoverEl; } };
   };
 
   if (document.documentElement) boot();

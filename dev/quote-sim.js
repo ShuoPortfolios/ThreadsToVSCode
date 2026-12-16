@@ -3,8 +3,10 @@
 //   ?quote=index   a weekday at 11:00 (cash index, trading)
 //   ?quote=night   a weekday at 22:00 (after-hours future, trading)
 //   ?quote=closed  a Sunday (last after-hours session, not trading)
-//   ?qat=HHMM      another time of day      ?qfail=1  every request fails
-// __quote.fail = true/false switches failures on the fly; __quote.asked counts requests.
+//   ?qat=HHMM[SS]  another time of day      ?qfail=1  every request fails
+// __quote.fail = true/false switches failures on the fly; __quote.back = true answers with a
+// snapshot 10 s older than the clock (as the real source sometimes does); __quote.asked
+// counts requests.
 (() => {
   'use strict';
   const P = new URLSearchParams(location.search);
@@ -15,9 +17,9 @@
   // the pretend wall clock: 2026-12-14 is a Monday, 2026-12-13 a Sunday (times are Taipei, UTC+8)
   const at = P.get('qat') || { index: '1100', night: '2200', closed: '1100' }[mode] || '1100';
   const day = mode === 'closed' ? 13 : 14;
-  const t0 = Date.UTC(2026, 11, day, +at.slice(0, 2) - 8, +at.slice(2, 4), 0), real0 = Date.now();
+  const t0 = Date.UTC(2026, 11, day, +at.slice(0, 2) - 8, +at.slice(2, 4), +at.slice(4, 6) || 0), real0 = Date.now();
   T.quoteClock = () => t0 + (Date.now() - real0);
-  const taipei = () => { const d = new Date(T.quoteClock() + 8 * 3600e3); return { min: d.getUTCHours() * 60 + d.getUTCMinutes(), sec: d.getUTCSeconds() }; };
+  const taipei = () => { const d = new Date(T.quoteClock() - (state.back ? 10000 : 0) + 8 * 3600e3); return { min: d.getUTCHours() * 60 + d.getUTCMinutes(), sec: d.getUTCSeconds() }; };
 
   const DEF = {
     index: { sym: 't00', start: 540, len: 270, ref: 36814.39, step: 9, digits: 2 },
@@ -33,7 +35,7 @@
     for (let i = 0; i < d.len; i++) { v += rnd() * 2 * d.step + Math.sin(i / 40) * d.step * 0.3; out.push(+v.toFixed(d.digits)); }
     return (walks[m] = out);
   };
-  const state = (globalThis.__quote = { fail: P.get('qfail') === '1', asked: [] });
+  const state = (globalThis.__quote = { fail: P.get('qfail') === '1', back: false, asked: [] });
   T.quoteSource = (msg) => new Promise((res, rej) => setTimeout(() => {
     state.asked.push(`${msg.market}/${msg.part}`);
     const d = DEF[msg.market];

@@ -1,10 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Code View for Threads & PTT",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Read Threads and PTT inside an editor-style workbench: posts are rendered as source code, the BBS session lives in the terminal panel.",
   "host_permissions": [
-    "https://mis.twse.com.tw/stock/*",
     "https://mis.taifex.com.tw/futures/api/*"
   ],
   "background": {

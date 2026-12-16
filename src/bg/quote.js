@@ -7,9 +7,13 @@
 //   { tvsc: 'quote', market: 'index' | 'night', part: 'chart', sym? }  -> { date, points: [['HHMM', close], ...] }
 'use strict';
 
-const TWSE = 'https://mis.twse.com.tw/stock/';
+// Everything comes from the futures exchange's quote site. It also carries the cash index
+// (TXF-S, relayed every 5 s). The stock exchange's own real-time page (mis.twse.com.tw
+// getStockInfo.jsp) was used first, but during trading it often did not answer for 20 s
+// and more, so the line froze; its minute file was fine, its quote was not.
 const TAIFEX = 'https://mis.taifex.com.tw/futures/api/';
 const NIGHT_SYM = /^TXF[A-L]\d-M$/; // front contracts of the after-hours session
+const INDEX_SYM = 'TXF-S';           // the cash index, in the regular-session list
 const TTL = { quote: 4000, chart: 20000 }; // several tabs share one request
 
 const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
@@ -29,34 +33,29 @@ async function getJson(url, body) {
   } finally { clearTimeout(timer); }
 }
 
+// marketType '0' is the regular session, '1' the after-hours one; pick chooses the row
+async function quoteRow(marketType, pick) {
+  const j = await getJson(TAIFEX + 'getQuoteList', { MarketType: marketType, SymbolType: 'F', KindID: '1', CID: 'TXF', ExpireMonth: '', RowSize: '全部', PageNo: '', SortColumn: '', AscDesc: 'A' });
+  const q = ((j && j.RtData && j.RtData.QuoteList) || []).find(pick);
+  if (!q) throw new Error('no data');
+  return q;
+}
+const shape = (sym, q) => ({ sym, last: num(q.CLastPrice), ref: num(q.CRefPrice), open: num(q.COpenPrice), high: num(q.CHighPrice), low: num(q.CLowPrice), date: String(q.CDate || ''), time: String(q.CTime || '') });
+async function minutes(sym) {
+  const j = await getJson(TAIFEX + 'getChartData1M', { SymbolID: sym });
+  const d = (j && j.RtData) || {};
+  return { date: String((d.Quote && d.Quote.CDate) || ''), points: points(d.Ticks || [], (t) => t[0], (t) => t[4]) };
+}
+
 const SOURCES = {
   index: {
-    async quote() {
-      const j = await getJson(`${TWSE}api/getStockInfo.jsp?ex_ch=tse_t00.tw&json=1&delay=0&_=${Date.now()}`);
-      const m = j && j.msgArray && j.msgArray[0];
-      if (!m) throw new Error('no data');
-      return { sym: 't00', last: num(m.z), ref: num(m.y), open: num(m.o), high: num(m.h), low: num(m.l), date: String(m.d || ''), time: String(m.t || '').replace(/:/g, '') };
-    },
-    async chart() {
-      const j = await getJson(`${TWSE}data/mis_ohlc_TSE.txt?_=${Date.now()}`);
-      const key = String((j && j.staticObj && j.staticObj.key) || '');
-      return { date: key.replace(/^\D+/, ''), points: points((j && j.ohlcArray) || [], (p) => p.ts, (p) => p.c) };
-    },
+    quote: async () => shape('t00', await quoteRow('0', (x) => x.SymbolID === INDEX_SYM)),
+    chart: () => minutes(INDEX_SYM),
   },
   night: {
-    async quote() {
-      const j = await getJson(TAIFEX + 'getQuoteList', { MarketType: '1', SymbolType: 'F', KindID: '1', CID: 'TXF', ExpireMonth: '', RowSize: '全部', PageNo: '', SortColumn: '', AscDesc: 'A' });
-      const list = (j && j.RtData && j.RtData.QuoteList) || [];
-      const q = list.find((x) => NIGHT_SYM.test(x.SymbolID)); // the list is ordered by expiry: the first is the front month
-      if (!q) throw new Error('no data');
-      return { sym: q.SymbolID, last: num(q.CLastPrice), ref: num(q.CRefPrice), open: num(q.COpenPrice), high: num(q.CHighPrice), low: num(q.CLowPrice), date: String(q.CDate || ''), time: String(q.CTime || '') };
-    },
-    async chart(sym) {
-      if (!NIGHT_SYM.test(sym)) throw new Error('bad symbol');
-      const j = await getJson(TAIFEX + 'getChartData1M', { SymbolID: sym });
-      const d = (j && j.RtData) || {};
-      return { date: String((d.Quote && d.Quote.CDate) || ''), points: points(d.Ticks || [], (t) => t[0], (t) => t[4]) };
-    },
+    // the list is ordered by expiry: the first contract is the front month
+    quote: async () => { const q = await quoteRow('1', (x) => NIGHT_SYM.test(x.SymbolID)); return shape(q.SymbolID, q); },
+    chart: (sym) => (NIGHT_SYM.test(sym) ? minutes(sym) : Promise.reject(new Error('bad symbol'))),
   },
 };
 function points(list, time, close) {

@@ -83,7 +83,11 @@
       busy = true;
       d.askedAt = Date.now();
       try {
-        const q = await ask({ market: ph.market, part: 'quote' });
+        let q = await ask({ market: ph.market, part: 'quote' });
+        // the source sometimes answers with a snapshot older than the last one: keep the newer
+        // (times are compared by their place in the session, which runs past midnight at night)
+        const at = (x) => (/^\d{4}/.test(x.time) ? pos(s, x.time) : -1);
+        if (d.quote && q.date === d.quote.date && at(q) < at(d.quote)) q = d.quote;
         if (q.last == null && d.quote) q.last = d.quote.last; // no print in this snapshot
         const sig = `${q.date} ${q.time} ${q.last}`;
         if (sig !== d.sig) { d.sig = sig; d.changedAt = Date.now(); }

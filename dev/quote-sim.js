@@ -5,7 +5,8 @@
 //   ?quote=closed  a Sunday (last after-hours session, not trading)
 //   ?qat=HHMM[SS]  another time of day      ?qfail=1  every request fails
 // __quote.fail = true/false switches failures on the fly; __quote.back = true answers with a
-// snapshot 10 s older than the clock (as the real source sometimes does); __quote.asked
+// snapshot 10 s older than the clock (as the real source sometimes does); __quote.feed =
+// 'fallback' marks answers as coming from the backup source; __quote.asked
 // counts requests.
 (() => {
   'use strict';
@@ -23,7 +24,7 @@
 
   const DEF = {
     index: { sym: 't00', start: 540, len: 270, ref: 36814.39, step: 9, digits: 2 },
-    night: { sym: 'TXFL6-M', start: 900, len: 840, ref: 37104, step: 6, digits: 0 },
+    night: { sym: 'txf1pm', start: 900, len: 840, ref: 37104, step: 6, digits: 0 },
   };
   const walks = {};
   const walk = (m) => { // one close per minute for the whole session, the same on every call
@@ -35,7 +36,7 @@
     for (let i = 0; i < d.len; i++) { v += rnd() * 2 * d.step + Math.sin(i / 40) * d.step * 0.3; out.push(+v.toFixed(d.digits)); }
     return (walks[m] = out);
   };
-  const state = (globalThis.__quote = { fail: P.get('qfail') === '1', back: false, asked: [] });
+  const state = (globalThis.__quote = { fail: P.get('qfail') === '1', back: false, feed: 'primary', asked: [] });
   T.quoteSource = (msg) => new Promise((res, rej) => setTimeout(() => {
     state.asked.push(`${msg.market}/${msg.part}`);
     const d = DEF[msg.market];
@@ -45,10 +46,10 @@
     // minutes of the session that have passed; a closed session is complete
     const gone = mode === 'closed' ? d.len : Math.max(0, Math.min(d.len, (min - d.start + 1440) % 1440));
     const hhmm = (i) => { const m = (d.start + i) % 1440; return pad(Math.floor(m / 60)) + pad(m % 60); };
-    if (msg.part === 'chart') return res({ date: '202612' + day, points: all.slice(0, gone).map((v, i) => [hhmm(i + 1), v]) });
+    if (msg.part === 'chart') return res({ date: '202612' + day, points: all.slice(0, gone).map((v, i) => [hhmm(i + 1), v]), feed: state.feed });
     const seen = all.slice(0, Math.max(1, gone));
     const jitter = mode === 'closed' ? 0 : +(Math.sin(Date.now() / 900) * d.step * 0.4).toFixed(d.digits);
     const last = +(seen[seen.length - 1] + jitter).toFixed(d.digits);
-    res({ sym: d.sym, last, ref: d.ref, open: all[0], high: Math.max(...seen, last), low: Math.min(...seen, last), date: '202612' + day, time: mode === 'closed' ? '050000' : hhmm(gone) + pad(sec) });
+    res({ sym: d.sym, last, ref: d.ref, open: all[0], high: Math.max(...seen, last), low: Math.min(...seen, last), date: '202612' + day, time: mode === 'closed' ? '050000' : hhmm(gone) + pad(sec), feed: state.feed });
   }, 30));
 })();

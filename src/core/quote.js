@@ -71,7 +71,7 @@
     const QUIET = 180000;
     const IDLE = 600000;  // outside trading hours
     const CHART = 60000;  // the minute series; in between, the line's end follows the last price
-    const mk = () => ({ quote: null, points: [], askedAt: 0, chartAt: 0, changedAt: 0, sig: '', fail: 0, err: '' });
+    const mk = () => ({ quote: null, points: [], askedAt: 0, chartAt: 0, changedAt: 0, sig: '', fail: 0, err: '', feed: '' });
     const data = { index: mk(), night: mk() };
     let on = ls.get('quote', true);
     let market = phase(clock()).market;
@@ -98,6 +98,9 @@
           d.chartAt = Date.now();
           d.points = c.points.map(([t, v]) => [pos(s, t), v]);
         }
+        // which source answered (the service worker falls back on its own); say when it changes
+        if (q.feed && d.feed && q.feed !== d.feed) sh.log(`metrics: ${q.sym} now from the ${q.feed} feed`);
+        if (q.feed) d.feed = q.feed;
         if (d.fail) sh.log(`metrics: ${q.sym} is reporting again`);
         d.fail = 0; d.err = '';
       } catch (e) {
@@ -143,7 +146,7 @@
       el.chg.textContent = q && q.last != null && q.ref ? `${signed(q.last - q.ref, s.digits)} (${signed(((q.last - q.ref) / q.ref) * 100, 2)}%)` : '';
       el.meta.textContent = q ? `open ${n(q.open)}  high ${n(q.high)}  low ${n(q.low)}  prev ${n(q.ref)}` : '';
       const t = q && /^\d{6}/.test(q.time) ? `${q.time.slice(0, 2)}:${q.time.slice(2, 4)}:${q.time.slice(4, 6)}` : '';
-      el.state.textContent = [t, dead || d.fail ? 'offline' : open ? 'live' : 'closed'].filter(Boolean).join(' · ');
+      el.state.textContent = [t, dead || d.fail ? 'offline' : open ? 'live' : 'closed', d.feed === 'fallback' && !d.fail ? 'fallback' : ''].filter(Boolean).join(' · ');
     }
     function draw() {
       const W = plot.clientWidth, H = plot.clientHeight;
